@@ -1,4 +1,4 @@
-import { DeleteResult, FlattenMaps, PopulateOptions, ProjectionType, QueryOptions, Types, UpdateQuery, UpdateResult, UpdateWithAggregationPipeline } from "mongoose";
+import { AnyKeys, DeleteResult, FlattenMaps, PopulateOptions, ProjectionType, QueryOptions, Types, UpdateQuery, UpdateResult, UpdateWithAggregationPipeline } from "mongoose";
 import { CreateOptions, HydratedDocument, Model, QueryFilter } from "mongoose";
 import { IUser } from "../../common/interfaces";
   import { UpdateOptions } from "mongodb";
@@ -44,6 +44,13 @@ export class DataBaseRepository<IRowDoc> {
         return doc as HydratedDocument<IRowDoc>
     }
 
+     async insertMany ({
+        data,
+        }: {
+        data: AnyKeys<IRowDoc>[];
+        }): Promise<HydratedDocument<IRowDoc>[] > {
+        return await this.model.insertMany(data as  any ) as HydratedDocument<IRowDoc>[]
+    }
 
     //finders
 
@@ -78,6 +85,21 @@ export class DataBaseRepository<IRowDoc> {
        options?: QueryOptions<IRowDoc> | null | undefined
     }):Promise< any>{
          const doc = this.model.findOne(filter , projection)
+         if(options?.lean) doc.lean(options.lean)
+         if(options?.populate) doc.populate(options.populate as PopulateOptions[])
+         return await doc.exec()  
+    }
+
+     async find ({
+       filter , 
+       projection,
+       options
+    }:{
+       filter?: QueryFilter<IRowDoc>,
+       projection?: ProjectionType<IRowDoc> | null | undefined,
+       options?: QueryOptions<IRowDoc> | null | undefined
+    }):Promise<HydratedDocument<IRowDoc>[]>{
+         const doc = this.model.find(filter , projection)
          if(options?.lean) doc.lean(options.lean)
          if(options?.populate) doc.populate(options.populate as PopulateOptions[])
          return await doc.exec()  
@@ -131,7 +153,7 @@ export class DataBaseRepository<IRowDoc> {
       update: UpdateQuery<IRowDoc>,
       options?: QueryOptions<IRowDoc> & ReturnsNewDoc
     }):Promise< HydratedDocument<IRowDoc> |null>{
-      return  await this.model.findOneAndUpdate (filter , update,options)
+      return  await this.model.findOneAndUpdate (filter , {...update, $inc:{__v:1}},options)
     }
 
      async findByIdAndUpdate ({
@@ -143,7 +165,7 @@ export class DataBaseRepository<IRowDoc> {
         update: UpdateQuery<IRowDoc>,
         options?: QueryOptions<IRowDoc> & ReturnsNewDoc
         }):Promise< HydratedDocument<IRowDoc> |null>{
-        return  await this.model.findByIdAndUpdate ( _id , update,options)
+        return  await this.model.findByIdAndUpdate ( _id , {...update, $inc:{__v:1}},options)
         }
 
     async updateOne ({
@@ -155,7 +177,7 @@ export class DataBaseRepository<IRowDoc> {
         update: UpdateQuery<IRowDoc> | UpdateWithAggregationPipeline,
          options?:  UpdateOptions| null
     }):Promise<UpdateResult>{
-      return  await this.model.updateOne(filter , update,options)
+      return  await this.model.updateOne(filter , {...update, $inc:{__v:1}},options)
     }
 
     async updateMany ({

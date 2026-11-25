@@ -13,7 +13,7 @@ export interface IUser {
     DOB?: Date ,
     confirmedAt? : Date ,
     gender? : GenderEnum,
-    role ?: RoleEnum ,
+    role : RoleEnum ,
     provider?:ProviderEnum ,
     phone ?: string |undefined ,
     profileImage?: string  | undefined,

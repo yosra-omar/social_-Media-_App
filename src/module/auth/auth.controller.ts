@@ -29,11 +29,11 @@ authRouter.patch("/resend-confirm-email",
 
 authRouter.post("/login",
      validation(Validators.LoginSchema),
-    async(req:Request , res:Response , next:NextFunction)=>{
+    async(req:Request , res:Response , next:NextFunction):Promise<Response>=>{
 
     const  result = await authService.login(req.body,`${req.protocol}://${req.host}`)
 
-    successResponse<ILoginResponse>({res ,data:result})
+    return successResponse<ILoginResponse>({res ,data:result})
  })
 
 
@@ -42,6 +42,15 @@ authRouter.post("/login",
     async(req:Request , res:Response , next:NextFunction)=>{
      const data = await authService.signup(req.body)
    
-    successResponse< any>({res,status: 201 , data})
+   return successResponse< any>({res,status: 201 , data})
  })
+
+authRouter.post("/signup/gmail",
+  //  validation(Validators.SignupSchema),
+    async(req:Request , res:Response , next:NextFunction)=>{
+     const { status ,Credentials} = await authService.signupWithGmail(req.body.idToken, `${req.protocol}://${req.host}`)
+   
+   return successResponse< any>({res,status ,data : Credentials})
+ })
+
 export default authRouter

@@ -20,7 +20,7 @@ export const User_REFRESH_TOKEN_SECURITY_KEY=process.env.User_REFRESH_TOKEN_SECU
 export const SYSTEM_ACCESS_TOKEN_SECURITY_KEY=process.env.SYSTEM_ACCESS_TOKEN_SECURITY_KEY as string
 export const SYSTEM_REFRESH_TOKEN_SECURITY_KEY=process.env.SYSTEM_REFRESH_TOKEN_SECURITY_KEY as string
 
-export const ACCESS_TOKEN_EXPIRES_IN=Number(process.env.User_REFRESH_TOKEN_SECURITY_KEY)
+export const ACCESS_TOKEN_EXPIRES_IN=Number(process.env.ACCESS_TOKEN_EXPIRES_IN)
 export const REFRESH_TOKEN_EXPIRES_IN=Number(process.env.REFRESH_TOKEN_EXPIRES_IN) 
 
 
@@ -28,6 +28,7 @@ export const REDIS_URL = process.env.REDIS_URL  as string
 export const ENCRYPTION_KEY = process.env.ENCRYPTION_KEY as string 
 export const USER_EMAIL = process.env.USER_EMAIL as string
 export const PASSWORD = process.env.PASSWORD as string
+export const CLIENT_IDS = process.env.CLIENT_IDS as string
 
 export const LINKEDIN_LINK=process.env['LINKEDIN_LINK'] as string
 export const GITHUB=process.env['GITHUB'] as string

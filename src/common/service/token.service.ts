@@ -5,13 +5,17 @@ import { IUser } from "../interfaces"
 import { UserRepository } from "../../DB/repository"
 import { BadRequestException, UnauthorizedException } from "../exception"
 import { RoleEnum, TokenTypeEnum } from "../enums"
-
+import { redisService, RedisService } from "./redis.service"
+import { randomUUID } from "crypto"
+  
 
 
 export class TokenService {
        private readonly userRepository : UserRepository
+       private readonly  redis:  RedisService
   constructor(){
      this.userRepository= new UserRepository()
+     this.redis=  redisService     
   }
       async  generateToken({
         payload ,
@@ -67,20 +71,28 @@ export class TokenService {
     return signatureLevel;
 };
 
-    async decodeToken (token:string ,tokenType = TokenTypeEnum.access)
-    :Promise<{user: HydratedDocument<IUser> , decoded : JwtPayload}>{
+    async decodeToken (token:string ,tokenType = TokenTypeEnum.access):Promise<{user: HydratedDocument<IUser> , decoded : JwtPayload}>{
        const decoded = jwt.decode(token) as JwtPayload;
        console.log({decoded});
         if(!decoded?.aud?.length){
         throw new  BadRequestException("missing token audience");
         }
 
-        const [tokenApproach , level] = decoded.aud || []
-        console.log({tokenApproach})
-        
-    if ( tokenType !== tokenApproach as unknown as TokenTypeEnum ) {
+         const [tokenApproach , level] = decoded.aud
+        console.log({tokenApproach, level})
+        if(!tokenApproach || !level){
+            throw new BadRequestException("missing token audience")
+        }
+    if ( tokenType != tokenApproach as unknown as TokenTypeEnum ) {
         throw new BadRequestException( `Invalid Token Type ${tokenType}` );
     }
+
+    if(decoded.jti && await this.redis.get(
+        this.redis.revokeTokenKey({userId:decoded.sub as string, jti:decoded.jti})
+    )){
+          throw new UnauthorizedException("Invalid Login Session ❌");
+    }
+
         const secret = await this.getTokenSignature({tokenType:tokenApproach as unknown as TokenTypeEnum, level:level as unknown as RoleEnum})
        const verifiedData = await this.verifyToken({token, secret})
          console.log({verifiedData});
@@ -91,21 +103,26 @@ export class TokenService {
           if (!user) {
         throw new UnauthorizedException("Not Register Account");
     }
-         
+         if(user.changeCredentialTime &&
+          user.changeCredentialTime?.getTime()>= (decoded.iat as number|| 0)*1000 ){
+               throw new UnauthorizedException("Invalid Login Session ");
+             }
        return {user , decoded};
     }
 
 
     async  createLoginCredentials (user:HydratedDocument<IUser>,issuer:string){
+        const jwtid= randomUUID()
         const {accessSignature,refreshSignature} =await this.detectSignatureLevel(user.role as RoleEnum)
         const access_token = await this.generateToken({
             payload: {sub :user._id},
             secret: accessSignature,
-            options: 
-         {
+            options:
+            {
              issuer,
-          audience: [TokenTypeEnum.access, user.role] as unknown  as string[],
-             expiresIn:ACCESS_TOKEN_EXPIRES_IN
+           audience: [TokenTypeEnum.access, user.role] as unknown  as string[],
+             expiresIn:ACCESS_TOKEN_EXPIRES_IN,
+             jwtid
         }
     });
             
@@ -115,10 +132,20 @@ export class TokenService {
            options: {
                 issuer,
                 audience:[TokenTypeEnum.refresh , user.role] as unknown as string[],
-                expiresIn:REFRESH_TOKEN_EXPIRES_IN
+                expiresIn:REFRESH_TOKEN_EXPIRES_IN,
+                jwtid
             }
          })
 
           return {access_token , refresh_token}
     }
+
+        async createRevokeToken({userId ,jti , ttl  }: { userId:string ,jti:string , ttl:number  }){
+         await this.redis.set({
+          key:  this.redis.revokeTokenKey({userId,jti}),
+          value:jti,
+          ttl
+         })
+     }
+       
 }
