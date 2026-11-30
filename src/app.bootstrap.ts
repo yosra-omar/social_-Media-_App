@@ -4,10 +4,13 @@ import { authRouter, userRouter } from "./module"
 import { globalErrorHandler } from "./middleware/error.middleware"
 import { PORT } from "./config/config.service"
 import connectionDB from "./DB/connection.db"
-import { redisService } from "./common/service"
+import { redisService, s3Service } from "./common/service"
 import cors from "cors"
 import { UserRepository } from "./DB/repository"
 import { Types } from "mongoose"
+ import { pipeline } from 'node:stream/promises';
+import { successResponse } from "./common/response"
+ 
   
 const bootstrap = async():Promise<void>=>{
     const app:express.Express = express()
@@ -19,6 +22,39 @@ const bootstrap = async():Promise<void>=>{
     app.get("/",(req:Request , res:Response , next:NextFunction)=>{  
         res.status(200).json({Message  : "hello from my Social Media App 😊😊"})
     })
+    app.get("/uploads/*path", async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const {download ,fileName} = req.query; 
+    const { path } = req.params as unknown as { path: string[] };
+    const Key = path.join("/");   // هنا path هو الـ array، و join("/") بتجمعه بـ /
+
+    //الـ Backend هو الوسيط  بيرجع الملف
+    const { Body, ContentType } = await s3Service.getAsset({ Key });
+
+    res.setHeader(
+      "Content-Type",
+       ContentType || "application/octet-stream"
+    );
+      res.set("Cross-Origin-Resource-Policy", "cross-origin");
+      if ( download === "true") {
+      res.setHeader("Content-Disposition", `attachment; filename="${fileName ||Key.split("/").pop()}"`); // only apply it for  download
+      }
+    await pipeline(Body as NodeJS.ReadableStream, res);
+  } catch (err) {
+    next(err);
+  }
+});
+
+   app.get("/pre-signed/*path", async (req: Request, res: Response, next: NextFunction) => {
+  //الـ Backend بيدي تصريح مؤقت، والـ Client بيتعامل مع S3 مباشرةً.
+    const {download ,fileName} = req.query as {download:string , fileName:string}; 
+    const { path } = req.params as unknown as { path: string[] };
+    const Key = path.join("/");    
+    const url = await s3Service.createPreSignedFetchLink({ Key,download ,fileName });
+
+   return successResponse({res , data:{url}})
+ 
+});
      
      app.use('/*dummy' ,  (req:Request , res:Response , next:NextFunction)=>{  
         res.status(400).json({Message  : "Not Found "})

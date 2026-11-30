@@ -23,9 +23,6 @@ export const SignupSchema ={
         flag:z.coerce.boolean().optional()
     })
 
-   
-
-
 
     // .superRefine(( data,ctx)=>{
     //     if(data.password !== data.cPassword){
@@ -40,15 +37,39 @@ export const SignupSchema ={
   
 }
 
-   export const resendConfirmEmailSchema = {
-    body : z.strictObject({
-         email: generalValidationFields.email,
-      })
+export const verifyEmailSchema = {
+    body:z.strictObject({
+    email:generalValidationFields.email
+})
 }
+  
   export const confirmEmailSchema = {
-    body : resendConfirmEmailSchema.body.safeExtend({
+    body : verifyEmailSchema.body.safeExtend({
           otp: generalValidationFields.otp
      })
 }
 
+ export const resetForgotPasswordCode = {
+    body : confirmEmailSchema.body.safeExtend({
+          otp: generalValidationFields.otp,
+           password: generalValidationFields.password,
+          cPassword:generalValidationFields.cPassword
+     }).refine((data) => data.password === data.cPassword, {
+    message: "Passwords do not match",
+    path: ["cPassword"],
+    }),
+}
 
+
+   export const googleSignupSchema = {
+    body : z.strictObject({
+         idToken: generalValidationFields.idToken,
+      })
+}
+
+
+   export const googleLoginSchema = {
+    body : z.strictObject({
+         idToken: generalValidationFields.idToken,
+      })
+}

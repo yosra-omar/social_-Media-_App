@@ -1,0 +1,12 @@
+services:
+  localstack:
+    image: localstack/localstack
+    ports:
+      - "4566:4566"
+    environment:
+      - SERVICES=s3
+      - LOCALSTACK_AUTH_TOKEN=${LOCALSTACK_AUTH_TOKEN}
+      - PERSISTENCE=1
+    volumes:
+      - ./init/create-bucket.sh:/etc/localstack/init/ready.d/create-bucket.sh
+      - ./localstack-data:/var/lib/localstack

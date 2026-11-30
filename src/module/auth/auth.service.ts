@@ -1,5 +1,5 @@
  import { IUser } from "../../common/interfaces";
-import { ConfirmEmailDto, LoginDto, resendConfirmEmailDto, SignupDto } from "./auth.dto";
+import { ConfirmEmailDto, LoginDto, resendConfirmEmailDto, resetForgotPasswordDto, SignupDto } from "./auth.dto";
 import { UserRepository } from "../../DB/repository";
 import { BadRequestException, ConflictException, NotFoundException } from "../../common/exception";
 import { compareHash, generateHash } from "../../common/utils/security";
@@ -152,23 +152,7 @@ export class AuthService {
        await this.sendEmailOtp({email , subject:EmailEnum.confirmEmail ,title:"Verify Email"})
            return   user.toJSON();
     } 
-/*
-   payload: {
-[1]     iss: 'https://accounts.google.com',
-[1]     azp: '141207088871-kdkbdijmtt2kl5jno1gjtmiei012vc9a.apps.googleusercontent.com',
-[1]     aud: '141207088871-kdkbdijmtt2kl5jno1gjtmiei012vc9a.apps.googleusercontent.com',
-[1]     sub: '101206180560595082174',
-[1]     email: 'yosra.omar.7.3.2@gmail.com',
-[1]     email_verified: true,
-[1]     nbf: 1795594990,
-[1]     name: 'Yosra',
-[1]     picture: 'https://lh3.googleusercontent.com/a/ACg8ocLGQmSd1cjm_2kr3mhUpLz1iX6hbwVLA2w3xpV3e2Oi4-x1cA=s96-c',
-[1]     given_name: 'Yosra',
-[1]     iat: 1795595290,
-[1]     exp: 1795598890,
-[1]     jti: 'ad3a813259eefd4e32a93723f56b006ae2bf858b'
-[1]   }
- */
+ 
     public async verifyGoogleAccount(idToken:string):Promise<TokenPayload>{
         const client = new OAuth2Client();
          const ticket = await client.verifyIdToken({
@@ -186,8 +170,7 @@ export class AuthService {
 
       public async loginWithGmail(idToken:string , issuer:string){
          const payload = await this.verifyGoogleAccount(idToken)
-        console.log({payload});
-        const  user = await this.userRepository.findOne({
+         const  user = await this.userRepository.findOne({
             filter:{email :payload.email as string, provider:ProviderEnum.GOOGLE}
         })
         if(!user){
@@ -202,8 +185,7 @@ export class AuthService {
     public async signupWithGmail(idToken:string , issuer:string){
         console.log({idToken});
         const payload = await this.verifyGoogleAccount(idToken)
-        console.log({payload});
-        const checkExist = await this.userRepository.findOne({
+         const checkExist = await this.userRepository.findOne({
             filter:{email :payload.email as string}
         })
  
@@ -233,6 +215,69 @@ export class AuthService {
       
      return { status:201 , Credentials :token }
     }
+
+     public async  requestForgetPasswordOtp ( {email }: ConfirmEmailDto){
+         
+         const account = await this.userRepository.findOne({
+            filter:{
+                email,
+                confirmEmail:{$exists:  true},
+                provider: ProviderEnum.SYSTEM
+            }
+        })
+        if(!account){
+            throw new NotFoundException("fail to found match account")
+        }
+
+     await this.sendEmailOtp({email , subject:EmailEnum.ForgotPassword ,title:"Reset Code"})
+         return;
+    }
+
+    public async  verifyForgotPasswordCode ( {email ,otp}: ConfirmEmailDto):Promise<void>{
+         
+         
+    const hashOtp = await this.redis.get( this.redis.otpKey({email ,  subject:EmailEnum.ForgotPassword }))
+            console.log(hashOtp);
+
+        if(!hashOtp){
+        throw  new NotFoundException("Expired OTP ☹️")
+        }
+        
+
+        if(!compareHash({plainText:otp ,cipherText:hashOtp})){
+             throw new ConflictException("Invalid OTP ‼️")
+        }
+     await this.sendEmailOtp({email , subject:EmailEnum.ForgotPassword ,title:"Reset Code"})
+         return;
+    }
+
+     public async  resetForgotPasswordCode ( {email ,otp, password}: resetForgotPasswordDto):Promise< any>{
+         
+        await this.verifyForgotPasswordCode({email ,otp})
+
+        const user = await this.userRepository.findOneAndUpdate({
+            filter:{
+                email,
+                confirmEmail:{$exists:  true},
+                provider: ProviderEnum.SYSTEM
+            },
+            update:{
+                password:await generateHash({plainText :password}),
+                changeCredentialTime:new Date() // logout All devices
+            }
+        })
+
+         if(!user){
+        throw  new NotFoundException("Fail to find Match account ❌")
+     }
+    const tokenKeys= await this.redis.keys(  this.redis.baseRevokeTokenKey(user._id.toString()))
+    const otpKeys = await this.redis.keys(  this.redis.otpKey({email}))
+
+    await this.redis.deleteKeys([...tokenKeys , ...otpKeys])
+    
+          return;
+    }
 }
+
 
 export default new AuthService()

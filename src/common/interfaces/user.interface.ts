@@ -6,6 +6,7 @@ export interface IUser {
     username : string ,
     firstName : string ,
     lastName : string ,
+    _id: Types.ObjectId;
     email: string ,
     password: string ,
     bio?: string ,
@@ -17,7 +18,7 @@ export interface IUser {
     provider?:ProviderEnum ,
     phone ?: string |undefined ,
     profileImage?: string  | undefined,
-    coverImages?: string[] | undefined,
+    profileCoverImages?: string[] | undefined,
     createdAt?: Date;
     updatedAt?: Date;
     changeCredentialTime?:Date ,

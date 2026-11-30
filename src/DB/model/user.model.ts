@@ -21,7 +21,7 @@ const userSchema = new Schema<IUser>({
      provider:{type :String, enum: ProviderEnum , default: ProviderEnum.SYSTEM},
 
      profileImage: {type : String , required: false },
-    coverImages: {type : [String] , required: false },
+    profileCoverImages: {type : [String] , required: false },
     changeCredentialTime:{type:Date } ,
     confirmEmail : {type:Date } ,
     deletedAt:{type : Date},
@@ -45,8 +45,7 @@ userSchema.virtual('username').get(function(this:IUser){
 })
 
 userSchema.pre("validate",function(){
-    console.log("pre validation");
-    if (this.password && this.provider == ProviderEnum.GOOGLE) {
+     if (this.password && this.provider == ProviderEnum.GOOGLE) {
         throw new  BadRequestException("Google account cannot hold password")
     }
 
@@ -85,8 +84,7 @@ userSchema.post("save",function (){
 })
 
 userSchema.pre(["findOne", "find"], function(){
-    console.log(this);
-     const query = this.getQuery()
+      const query = this.getQuery()
      if (query.paranoid === false) {
         this.setQuery({...query})
      }else{
@@ -95,8 +93,7 @@ userSchema.pre(["findOne", "find"], function(){
 })
 
 userSchema.pre(["updateOne", "findOneAndUpdate"], function(){
-    console.log(this);
-    const update = this.getUpdate() as HydratedDocument<IUser>
+     const update = this.getUpdate() as HydratedDocument<IUser>
     if(update.deletedAt){
         this.setUpdate({...update , $unset:{restoredAt : 1 }})
     }
@@ -114,19 +111,18 @@ userSchema.pre(["updateOne", "findOneAndUpdate"], function(){
  
 
 userSchema.pre(["deleteOne", "findOneAndDelete"], function(){
-    console.log(this);
-     const query = this.getQuery()
+      const { force, ...query }  = this.getQuery()
      if (query.force === false) {
-        this.setQuery({...query})
+      this.setQuery(query);
      }else{
-         this.setQuery({...query , deletedAt:{$exists : true}})
+         this.setQuery({...query , deletedAt:{$exists :  true}})
      }
 })
 
 
 
 userSchema.post("insertMany", function (docs , next ){
-    console.log(this, docs);
+   // console.log(this, docs);
    next()
 })  
 

@@ -1,4 +1,4 @@
-import { AnyKeys, DeleteResult, FlattenMaps, PopulateOptions, ProjectionType, QueryOptions, Types, UpdateQuery, UpdateResult, UpdateWithAggregationPipeline } from "mongoose";
+import { AnyKeys, DeleteResult, FlattenMaps, PopulateOptions, ProjectionType, QueryOptions, Types, UpdateQuery, UpdateWithAggregationPipeline, UpdateWriteOpResult } from "mongoose";
 import { CreateOptions, HydratedDocument, Model, QueryFilter } from "mongoose";
 import { IUser } from "../../common/interfaces";
   import { UpdateOptions } from "mongodb";
@@ -176,7 +176,7 @@ export class DataBaseRepository<IRowDoc> {
         filter: QueryFilter<IRowDoc>,
         update: UpdateQuery<IRowDoc> | UpdateWithAggregationPipeline,
          options?:  UpdateOptions| null
-    }):Promise<UpdateResult>{
+    }):Promise<UpdateWriteOpResult>{
       return  await this.model.updateOne(filter , {...update, $inc:{__v:1}},options)
     }
 
@@ -188,7 +188,7 @@ export class DataBaseRepository<IRowDoc> {
         filter: QueryFilter<IRowDoc>,
         update: UpdateQuery<IRowDoc> | UpdateWithAggregationPipeline,
          options?:  UpdateOptions| null
-    }):Promise<UpdateResult>{
+    }):Promise<UpdateWriteOpResult>{
        return await this.model.updateMany(filter , update,options)
     }
 
@@ -210,11 +210,9 @@ export class DataBaseRepository<IRowDoc> {
       return  await this.model.findByIdAndDelete( _id )
     }
 
-     async  deleteOne ({
-   filter ,
-     }:{
-        filter: QueryFilter<IRowDoc>,
-     }):Promise<DeleteResult >{
+  async deleteOne({ filter }: { filter: QueryFilter<IRowDoc> & { force?: boolean } }): Promise<DeleteResult> {
+              console.log("filter:", filter, "result:",  await this.model.deleteOne(filter ) );
+
       return  await this.model.deleteOne(filter )
     }
 
@@ -223,6 +221,7 @@ export class DataBaseRepository<IRowDoc> {
      }:{
         filter: QueryFilter<IRowDoc>,
      }):Promise<DeleteResult>{
+
        return await this.model. deleteMany(filter )
     }
 

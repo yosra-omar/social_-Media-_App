@@ -8,5 +8,6 @@ export const generalValidationFields=  {
     cPassword:z.string(),
     phone:z.string().regex(/^01[0125][0-9]{8}$/),
     age:z.number(),
-    otp:z.string().regex(/^[0-9]{6}$/, "OTP must be 6 digits")
+    otp:z.string().regex(/^[0-9]{6}$/, "OTP must be 6 digits"),
+    idToken: z.string() ,
 }
